@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Conversation Timeline",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "Adds a navigation timeline to your ChatGPT, DeepSeek, and Gemini conversations for easy navigation.",
   "action": {
     "default_popup": "popup.html",
@@ -24,14 +24,6 @@
       ],
       "js": ["chatgpt-initial-jump-utils.js", "content-chatgpt.js"],
       "css": ["styles-chatgpt.css"]
-    },
-    {
-      "matches": [
-        "https://chatgpt.com/*",
-        "https://chat.openai.com/*"
-      ],
-      "js": ["fiber-bridge-chatgpt.js"],
-      "world": "MAIN"
     },
     {
       "matches": [

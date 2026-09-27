@@ -1,4 +1,7 @@
+// Forked from Reborn14/chatgpt-conversation-timeline (MIT).
+// Continued development by hzhang092; updated for ChatGPT's message-bubble layout.
 const InitialJumpUtils = globalThis.ChatGPTInitialJumpUtils;
+const USER_MESSAGE_SELECTOR = '[data-user-message-bubble="true"]';
 
 class TimelineManager {
     constructor() {
@@ -77,8 +80,6 @@ class TimelineManager {
         
         this.debouncedRecalculateAndRender = this.debounce(this.recalculateAndRenderMarkers, 350);
 
-        // Summary cache: retain text when ChatGPT virtualizes off-screen elements
-        this.summaryCache = new Map();
         // Star/Highlight feature state
         this.starred = new Set();
         this.markerMap = new Map();
@@ -113,7 +114,7 @@ class TimelineManager {
 
     async init() {
         const elementsFound = await this.findCriticalElements();
-        if (!elementsFound) return;
+        if (!elementsFound || this.destroyed) return;
         
         this.injectTimelineUI();
         this.setupEventListeners();
@@ -144,11 +145,11 @@ class TimelineManager {
     }
 
     async findCriticalElements() {
-        const firstTurn = await this.waitForElement('[data-turn-id]');
+        const firstTurn = await this.waitForElement(USER_MESSAGE_SELECTOR);
         if (!firstTurn) return false;
 
         // Find lowest common ancestor that contains ALL turn elements
-        const allTurns = document.querySelectorAll('[data-turn-id]');
+        const allTurns = document.querySelectorAll(USER_MESSAGE_SELECTOR);
         let root = firstTurn.parentElement;
         while (root && root !== document.body) {
             let allInside = true;
@@ -252,7 +253,7 @@ class TimelineManager {
         this.perfStart('recalc');
         if (!this.conversationContainer || !this.ui.timelineBar || !this.scrollContainer) return;
 
-        const userTurnElements = this.conversationContainer.querySelectorAll('[data-turn="user"]');
+        const userTurnElements = this.conversationContainer.querySelectorAll(USER_MESSAGE_SELECTOR);
         // Reset visible window to avoid cleaning with stale indices after rebuild
         this.visibleRange = { start: 0, end: -1 };
         // If the conversation is transiently empty (branch switching), don't wipe UI immediately
@@ -266,18 +267,17 @@ class TimelineManager {
             return;
         }
         if (this.zeroTurnsTimer) { try { clearTimeout(this.zeroTurnsTimer); } catch {} this.zeroTurnsTimer = null; }
-        // Extract React fiber text for virtualized elements before building markers
-        try { this.extractFiberTexts(); } catch {}
         // Clear old dots from track/content (now that we know content exists)
         (this.ui.trackContent || this.ui.timelineBar).querySelectorAll('.timeline-dot').forEach(n => n.remove());
 
-        const turnElements = Array.from(userTurnElements);
+        const messages = this.getUserMessages();
+        const turnElements = messages.map(message => message.element);
         const measuredPositions = turnElements.map(el => this.getElementScrollAnchorTop(el));
         const firstTurnOffset = measuredPositions[0] || 0;
         const lastTurnOffset = measuredPositions[measuredPositions.length - 1] || firstTurnOffset;
         const contentSpan = Math.max(1, lastTurnOffset - firstTurnOffset);
         const previousRatiosById = new Map(this.markers.map(marker => [marker.id, marker.baseN ?? marker.n ?? 0]));
-        const previousRatios = turnElements.map(el => previousRatiosById.get(el.dataset.turnId));
+        const previousRatios = messages.map(message => previousRatiosById.get(message.id));
         const markerRatios = InitialJumpUtils.normalizeMarkerRatios({
             positions: measuredPositions,
             previous: previousRatios,
@@ -295,9 +295,9 @@ class TimelineManager {
             let n = markerRatios[index];
             n = Math.max(0, Math.min(1, n));
             const m = {
-                id: el.dataset.turnId,
+                id: messages[index].id,
                 element: el,
-                summary: this.resolveSummary(el),
+                summary: messages[index].summary,
                 n,
                 baseN: n,
                 dotElement: null,
@@ -376,10 +376,10 @@ class TimelineManager {
 
     // Ensure our conversation/scroll containers are still current after DOM replacements
     ensureContainersUpToDate() {
-        const first = document.querySelector('[data-turn-id]');
+        const first = document.querySelector(USER_MESSAGE_SELECTOR);
         if (!first) return;
         // Find lowest common ancestor containing all turns (same logic as findCriticalElements)
-        const allTurns = document.querySelectorAll('[data-turn-id]');
+        const allTurns = document.querySelectorAll(USER_MESSAGE_SELECTOR);
         let newConv = first.parentElement;
         while (newConv && newConv !== document.body) {
             let allInside = true;
@@ -389,7 +389,7 @@ class TimelineManager {
             if (allInside) break;
             newConv = newConv.parentElement;
         }
-        if (newConv && newConv !== this.conversationContainer) {
+        if (newConv && (newConv !== this.conversationContainer || this.getScrollableAncestor(newConv) !== this.scrollContainer)) {
             // Rebind observers and listeners to the new conversation root
             this.rebindConversationContainer(newConv);
         }
@@ -435,7 +435,7 @@ class TimelineManager {
         if (!this.intersectionObserver || !this.conversationContainer) return;
         this.intersectionObserver.disconnect();
         this.visibleUserTurns.clear();
-        const userTurns = this.conversationContainer.querySelectorAll('[data-turn="user"][data-turn-id]');
+        const userTurns = this.conversationContainer.querySelectorAll(USER_MESSAGE_SELECTOR);
         userTurns.forEach(el => this.intersectionObserver.observe(el));
     }
 
@@ -449,7 +449,7 @@ class TimelineManager {
                     return;
                 }
                 const targetId = dot.dataset.targetTurnId;
-                const targetElement = this.conversationContainer.querySelector(`[data-turn-id="${targetId}"]`);
+                const targetElement = this.markerMap.get(targetId)?.element;
                 if (targetElement) {
                     // Only scroll; let scroll-based computation set active to avoid double-flash
                     this.queueOrRunTimelineJump(targetId);
@@ -778,7 +778,7 @@ class TimelineManager {
     resolvePendingJumpTarget(pending = this.pendingInitialJump) {
         const targetId = String(pending?.targetId || '').trim();
         if (!targetId || !this.conversationContainer) return null;
-        const turnElement = this.conversationContainer.querySelector(`[data-turn-id="${CSS.escape(targetId)}"]`);
+        const turnElement = this.markerMap.get(targetId)?.element;
         const targetElement = this.resolveTurnScrollAnchor(turnElement);
         if (!targetElement) return null;
         return { targetId, turnElement, targetElement };
@@ -900,7 +900,7 @@ class TimelineManager {
         const pendingTarget = this.resolvePendingJumpTarget();
         let anchorTop = pendingTarget?.targetElement ? this.getTargetScrollTop(pendingTarget.targetElement) : NaN;
         if (!Number.isFinite(anchorTop)) {
-            const probeTarget = this.markers[0]?.element || this.conversationContainer?.querySelector?.('[data-turn="user"][data-turn-id]');
+            const probeTarget = this.markers[0]?.element || this.conversationContainer?.querySelector?.(USER_MESSAGE_SELECTOR);
             anchorTop = this.getTargetScrollTop(probeTarget);
         }
         return {
@@ -1059,7 +1059,7 @@ class TimelineManager {
         this.cancelScrollCorrection();
         this.lockScrollAnchoring();
         const session = this.scrollCorrectionSession;
-        const wantedTurnId = String(options.wantedTurnId || targetElement?.closest?.('[data-turn-id]')?.dataset?.turnId || '').trim() || null;
+        const wantedTurnId = String(options.wantedTurnId || this.markers.find(marker => marker.element === targetElement || marker.element.contains(targetElement))?.id || '').trim() || null;
         const nowBase = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         const deadline = nowBase + Math.max(400, Number(options.durationMs) || 1800);
         let stableFrames = 0;
@@ -1160,39 +1160,17 @@ class TimelineManager {
         }
     }
 
-    // Trigger the MAIN-world bridge script (fiber-bridge-chatgpt.js) to read React
-    // fiber data for virtualized elements. Data flows back via CustomEvent.detail
-    // into summaryCache — zero DOM modifications, zero traces on the page.
-    extractFiberTexts() {
-        try {
-            let received = false;
-            const handler = (e) => {
-                received = true;
-                const data = e.detail;
-                if (!data || typeof data !== 'object') return;
-                for (const id of Object.keys(data)) {
-                    const text = this.normalizeText(data[id] || '');
-                    if (text) this.summaryCache.set(id, text);
-                }
-            };
-            document.addEventListener('timeline-fiber-result', handler, { once: true });
-            document.dispatchEvent(new CustomEvent('timeline-extract-fiber'));
-            // DOM events are synchronous — if bridge responded, handler already ran.
-            // If not (bridge not loaded yet), clean up the orphaned listener.
-            if (!received) {
-                document.removeEventListener('timeline-fiber-result', handler);
-            }
-        } catch {}
-    }
-
-    // Two-tier summary resolution: DOM text → summaryCache (populated by fiber bridge)
-    resolveSummary(el) {
-        const id = el.dataset.turnId;
-        // Priority 1: DOM text (most reliable when element is not virtualized)
-        const domText = this.normalizeText(el.textContent || '');
-        if (domText) { this.summaryCache.set(id, domText); return domText; }
-        // Priority 2: cached value (filled by fiber bridge or previous DOM reads)
-        return this.summaryCache.get(id) || '';
+    getUserMessages() {
+        const occurrences = new Map();
+        return Array.from(this.conversationContainer.querySelectorAll(USER_MESSAGE_SELECTOR), element => {
+            const content = element.querySelector('[data-markdown-text-tone="user-message"]') || element;
+            const summary = this.normalizeText(content.textContent || '');
+            // The current DOM provides no turn IDs. Exact content plus occurrence
+            // keeps identical prompts distinct and star keys stable across reloads.
+            const occurrence = occurrences.get(summary) || 0;
+            occurrences.set(summary, occurrence + 1);
+            return { element, summary, id: JSON.stringify([summary, occurrence]) };
+        });
     }
 
     getTrackPadding() {
@@ -1757,6 +1735,7 @@ class TimelineManager {
     }
 
     destroy() {
+        this.destroyed = true;
         try { this.mutationObserver?.disconnect(); } catch {}
         try { this.resizeObserver?.disconnect(); } catch {}
         try { this.intersectionObserver?.disconnect(); } catch {}
@@ -1821,7 +1800,6 @@ class TimelineManager {
         this.ui.sliderHandle = null;
         this.ui = { timelineBar: null, tooltip: null };
         this.markers = [];
-        this.summaryCache.clear();
         this.activeTurnId = null;
         this.scrollContainer = null;
         this.conversationContainer = null;
@@ -1948,11 +1926,6 @@ function detachRouteListeners() {
     try { if (routeCheckIntervalId) { clearInterval(routeCheckIntervalId); routeCheckIntervalId = null; } } catch {}
 }
 
-function cleanupGlobalObservers() {
-    try { pageObserver?.disconnect(); } catch {}
-    pageObserver = null;
-}
-
 function initializeTimeline() {
     if (timelineManagerInstance) {
         try { timelineManagerInstance.destroy(); } catch {}
@@ -1977,7 +1950,7 @@ function handleUrlChange() {
         // Delay slightly to allow DOM to settle; re-check path before init
         initTimerId = setTimeout(() => {
             initTimerId = null;
-            if (isConversationRoute() && (timelineActive && providerEnabled)) initializeTimeline();
+            if (isConversationRoute() && (timelineActive && providerEnabled) && document.querySelector(USER_MESSAGE_SELECTOR)) initializeTimeline();
         }, 300);
     } else {
         if (timelineManagerInstance) {
@@ -1987,21 +1960,23 @@ function handleUrlChange() {
         try { document.querySelector('.chatgpt-timeline-bar')?.remove(); } catch {}
         try { document.querySelector('.timeline-left-slider')?.remove(); } catch {}
         try { document.getElementById('chatgpt-timeline-tooltip')?.remove(); } catch {}
-        cleanupGlobalObservers();
     }
 }
 
-const initialObserver = new MutationObserver(() => {
-    if (document.querySelector('[data-turn-id]')) {
-        if (isConversationRoute() && (timelineActive && providerEnabled)) { initializeTimeline(); }
-        try { initialObserver.disconnect(); } catch {}
-        // Create a single managed pageObserver
-        pageObserver = new MutationObserver(handleUrlChange);
-        try { pageObserver.observe(document.body, { childList: true, subtree: true }); } catch {}
-        attachRouteListenersOnce();
+function handlePageChange() {
+    handleUrlChange();
+    if (initTimerId || !isConversationRoute() || !timelineActive || !providerEnabled) return;
+    if (!timelineManagerInstance && document.querySelector(USER_MESSAGE_SELECTOR)) {
+        initializeTimeline();
+    } else if (timelineManagerInstance?.mutationObserver) {
+        // A new sibling message or replaced thread can be outside the old root.
+        timelineManagerInstance.ensureContainersUpToDate();
     }
-});
-try { initialObserver.observe(document.body, { childList: true, subtree: true }); } catch {}
+}
+pageObserver = new MutationObserver(handlePageChange);
+try { pageObserver.observe(document.body, { childList: true, subtree: true }); } catch {}
+attachRouteListenersOnce();
+handlePageChange();
 
 // Read initial toggles (new keys only) and react to changes
 try {
@@ -2020,7 +1995,7 @@ try {
         try { document.querySelector('.timeline-left-slider')?.remove(); } catch {}
         try { document.getElementById('chatgpt-timeline-tooltip')?.remove(); } catch {}
       } else {
-        if (isConversationRoute() && document.querySelector('[data-turn-id]')) {
+        if (isConversationRoute() && document.querySelector(USER_MESSAGE_SELECTOR)) {
           initializeTimeline();
         }
       }
@@ -2047,7 +2022,7 @@ try {
         try { document.querySelector('.timeline-left-slider')?.remove(); } catch {}
         try { document.getElementById('chatgpt-timeline-tooltip')?.remove(); } catch {}
       } else {
-        if (isConversationRoute() && document.querySelector('[data-turn-id]')) {
+        if (isConversationRoute() && document.querySelector(USER_MESSAGE_SELECTOR)) {
           initializeTimeline();
         }
       }
