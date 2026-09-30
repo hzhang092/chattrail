@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "ChatGPT Conversation Timeline",
+  "name": "ChatTrail — AI Conversation Timeline",
   "version": "3.3.1",
-  "description": "Adds a navigation timeline to your ChatGPT, DeepSeek, and Gemini conversations for easy navigation.",
+  "description": "Jump through long ChatGPT, Gemini, and DeepSeek conversations with timeline markers, message previews, and stars.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "会话时间轴"
+    "default_title": "ChatTrail"
   },
   "permissions": [
     "storage"

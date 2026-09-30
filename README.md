@@ -1,68 +1,56 @@
+# ChatTrail — AI Conversation Timeline
+
+**Jump through long ChatGPT, Gemini, and DeepSeek conversations.**
+
+ChatTrail adds a timeline to the right side of your conversation. Jump to earlier prompts, preview messages, and star important moments without scrolling through the whole chat.
+
+**[Download the latest release](https://github.com/hzhang092/chattrail/releases/latest)** · [Report a bug](https://github.com/hzhang092/chattrail/issues) · [简体中文](./README.zh-CN.md)
+
 <p align="center">
-  <img src="public/preview.png" alt="Plugin Preview">
+  <img src="public/preview.png" alt="Conversation timeline with clickable message markers">
 </p>
 
-# 🕰 ChatGPT Conversation Timeline Extension
+## Why ChatTrail?
 
-> 🇨🇳 查看中文版：[README.zh-CN.md](./README.zh-CN.md)
+ChatTrail is an actively maintained continuation of ChatGPT Conversation Timeline, maintained by **hzhang092**. Version **3.3.1**, released September 27, 2026, restores timeline dots, message previews, and scrolling after ChatGPT's message layout changed.
 
-This repository is a fork of [Reborn14's ChatGPT Conversation Timeline](https://github.com/Reborn14/chatgpt-conversation-timeline). The original extension was created by **Reborn14**. This fork is maintained by **hzhang092**, continuing development and fixes on top of the original author's work under the MIT License.
+## Features
 
-Version **3.3.1** restores timeline dots, previews, and scrolling for ChatGPT's updated message layout. Download this fork from [its releases](https://github.com/hzhang092/chatgpt-conversation-timeline/releases/latest).
+- **Jump to prompts:** click a timeline marker to return to a user message.
+- **Preview messages:** find the moment you need before jumping.
+- **Star important moments:** long-press to star a message; stars are saved locally and persist across sessions.
+- **Use it across platforms:** supports ChatGPT, Google Gemini, and DeepSeek.
+- **Match your theme:** follows the site's light or dark appearance.
+- **Control each site:** enable or disable the timeline globally or per site from the extension popup.
 
-An extension that adds an interactive timeline to your AI chat conversations. **Now supports ChatGPT, DeepSeek, and Google Gemini!**
+## Install in Chrome or Edge
 
-This extension adds an interactive timeline bar to your conversation pages, helping you quickly understand the structure of the dialogue and jump to any message with a single click.
+1. Download the extension ZIP from the [latest release](https://github.com/hzhang092/chattrail/releases/latest) and extract it.
+2. Open `chrome://extensions/` in Chrome or `edge://extensions/` in Edge.
+3. Enable **Developer Mode**.
+4. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+5. Open a ChatGPT, Gemini, or DeepSeek conversation. The timeline appears on the right.
 
----
+If you download or clone the repository instead, select its `extension/` folder in step 4.
 
-## ✨ Features
+**Updating:** download and extract the newer release, replace the files in your installed extension folder, click **Reload** on its extension card, and refresh your conversation page.
 
-- **🌐 Multi-Platform Support**: Works seamlessly on **ChatGPT**, **DeepSeek**, and **Google Gemini**.
-- **📍 Clickable Markers**: Instantly jump to any point in the conversation via clickable markers for each user message.
-- **⭐ Star Messages**: Long-press a message to star it, and see it highlighted on the timeline. Stars are saved locally and persist across sessions.
-- **🌗 Auto-Theming**: Automatically adapts to the light/dark theme of each platform.
-- **⚙️ Full Control**: A simple popup menu allows you to enable or disable the timeline globally or for each site individually.
+ChatTrail is currently distributed through GitHub releases. The original project's Chrome Web Store listing distributes the original extension, not ChatTrail.
 
----
+## Development
 
-## 🧩 How to Install (Chrome / Edge)
+Load the `extension/` folder as an unpacked extension. After editing, reload the extension and refresh the conversation page.
 
-### Original author's Chrome Web Store version
+Run the ChatGPT regression checks from the repository root:
 
-The listing below belongs to the original project. To install this fork and its fixes, use the manual installation steps below.
+```sh
+node scripts/test-chatgpt-dom.cjs
+```
 
-👉 [Install from Chrome Web Store](https://chromewebstore.google.com/detail/ickndngbbabdllekmflaaogkpmnloalg?utm_source=item-share-cb)
+These checks cover message detection, previews, duplicate prompt IDs, and jump targets. Version 3.3.1 was also manually verified on ChatGPT for dots, previews, and scrolling.
 
----
+## Credits and license
 
-### 🛠 Manual Installation (Get new features faster)
+ChatTrail builds on [Reborn14's ChatGPT Conversation Timeline](https://github.com/Reborn14/chatgpt-conversation-timeline). Thanks to **Reborn14** for creating and open-sourcing the original extension. The timeline navigation was inspired by Google AI Studio.
 
-This method allows you to use the latest version immediately, without waiting for the Chrome Web Store review process.
-
-1. Download the extension ZIP from [this fork's latest release](https://github.com/hzhang092/chatgpt-conversation-timeline/releases/latest) and extract it, or download this repository and locate the `extension/` folder.
-2. In your browser, go to: `chrome://extensions/`
-3. Enable “Developer Mode” (top right).
-4. Click **“Load unpacked”**.
-5. Select the extracted folder containing `manifest.json` (or the repository's `extension/` folder) to install.
-
-After updating an unpacked installation, click **Reload** on the extension's card and refresh ChatGPT.
-
-> After installation, open any ChatGPT, DeepSeek, or Gemini conversation and the timeline will appear on the right.
-
-## 🙏 Acknowledgement
-
-Thanks to **Reborn14**, the original author, for creating and open-sourcing the extension that this fork continues to develop.
-
-Inspired by the clean and efficient timeline navigation interface from **Google AI Studio**.  
-We aim to bring the same intuitive experience to more AI chat platforms.
-
----
-
-## 📄 License
-
-This project is open-sourced under the [MIT License](LICENSE).
-
-## Development check
-
-Run `node scripts/test-chatgpt-dom.cjs` from the repository root to check the updated ChatGPT message detection, previews, duplicate prompt IDs, and jump targets. Version 3.3.1 was also manually verified on ChatGPT for dots, previews, and scrolling.
+Released under the [MIT License](LICENSE), with the original author's copyright notice preserved.
