@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChatTrail — AI Conversation Timeline",
-  "version": "3.3.1",
+  "version": "3.3.2",
   "description": "Jump through long ChatGPT, Gemini, and DeepSeek conversations with timeline markers, message previews, and stars.",
   "action": {
     "default_popup": "popup.html",

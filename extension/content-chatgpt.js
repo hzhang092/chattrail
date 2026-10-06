@@ -1946,20 +1946,21 @@ function handleUrlChange() {
     // Cancel any pending init from previous route
     try { if (initTimerId) { clearTimeout(initTimerId); initTimerId = null; } } catch {}
 
+    // Retire the previous chat immediately, even while the next chat is loading.
+    if (timelineManagerInstance) {
+        try { timelineManagerInstance.destroy(); } catch {}
+        timelineManagerInstance = null;
+    }
+    try { document.querySelector('.chatgpt-timeline-bar')?.remove(); } catch {}
+    try { document.querySelector('.timeline-left-slider')?.remove(); } catch {}
+    try { document.getElementById('chatgpt-timeline-tooltip')?.remove(); } catch {}
+
     if (isConversationRoute() && (timelineActive && providerEnabled)) {
         // Delay slightly to allow DOM to settle; re-check path before init
         initTimerId = setTimeout(() => {
             initTimerId = null;
             if (isConversationRoute() && (timelineActive && providerEnabled) && document.querySelector(USER_MESSAGE_SELECTOR)) initializeTimeline();
         }, 300);
-    } else {
-        if (timelineManagerInstance) {
-            try { timelineManagerInstance.destroy(); } catch {}
-            timelineManagerInstance = null;
-        }
-        try { document.querySelector('.chatgpt-timeline-bar')?.remove(); } catch {}
-        try { document.querySelector('.timeline-left-slider')?.remove(); } catch {}
-        try { document.getElementById('chatgpt-timeline-tooltip')?.remove(); } catch {}
     }
 }
 

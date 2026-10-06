@@ -45,9 +45,10 @@ Run the ChatGPT regression checks from the repository root:
 
 ```sh
 node scripts/test-chatgpt-dom.cjs
+node scripts/test-chatgpt-navigation.cjs
 ```
 
-These checks cover message detection, previews, duplicate prompt IDs, and jump targets. Version 3.3.1 was also manually verified on ChatGPT for dots, previews, and scrolling.
+These checks cover message detection, previews, duplicate prompt IDs, jump targets, and timeline cleanup when switching chats, including slow-loading chats. Version 3.3.1 was also manually verified on ChatGPT for dots, previews, and scrolling.
 
 ## Credits and license
 
