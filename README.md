@@ -50,6 +50,8 @@ node scripts/test-chatgpt-navigation.cjs
 
 These checks cover message detection, previews, duplicate prompt IDs, jump targets, and timeline cleanup when switching chats, including slow-loading chats. Version 3.3.1 was also manually verified on ChatGPT for dots, previews, and scrolling.
 
+To test cached chats with real browser rendering, serve the repository with `python -m http.server 8765 --bind 127.0.0.1` and open `http://127.0.0.1:8765/scripts/test-chatgpt-cached-chats.html`. The page reports PASS after checking hidden cached chats, back navigation, and a late-loading chat.
+
 ## Credits and license
 
 ChatTrail builds on [Reborn14's ChatGPT Conversation Timeline](https://github.com/Reborn14/chatgpt-conversation-timeline). Thanks to **Reborn14** for creating and open-sourcing the original extension. The timeline navigation was inspired by Google AI Studio.

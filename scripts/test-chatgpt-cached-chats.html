@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ChatTrail cached-chat regression</title>
+<link rel="stylesheet" href="/extension/styles-chatgpt.css">
+<style>
+  [data-app-shell-active-page="false"] { display: none; }
+  .scroll-root { height: 500px; overflow-y: auto; }
+  .message { height: 600px; }
+</style>
+<h1>ChatTrail cached-chat regression</h1>
+<pre id="result">Running…</pre>
+<div id="a" data-app-shell-active-page="false">
+  <div class="scroll-root"><div>
+    <div class="message" data-user-message-bubble="true">Chat A first</div>
+    <div class="message" data-user-message-bubble="true">Chat A second</div>
+  </div></div>
+</div>
+<div id="b" data-app-shell-active-page="true">
+  <div class="scroll-root"><div>
+    <div class="message" data-user-message-bubble="true">Chat B first</div>
+  </div></div>
+</div>
+<div id="c" data-app-shell-active-page="false">
+  <div class="scroll-root"><div id="c-messages"></div></div>
+</div>
+<script>history.replaceState({}, '', '/c/b');</script>
+<script src="/extension/chatgpt-initial-jump-utils.js"></script>
+<script src="/extension/content-chatgpt.js"></script>
+<script>
+  const pause = () => new Promise(resolve => setTimeout(resolve, 1200));
+  function expectDots(...expected) {
+    const actual = [...document.querySelectorAll('.timeline-dot')].map(dot => dot.getAttribute('aria-label'));
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  }
+  function switchChat(id) {
+    for (const page of document.querySelectorAll('[data-app-shell-active-page]')) {
+      page.dataset.appShellActivePage = String(page.id === id);
+    }
+    history.pushState({}, '', `/c/${id}`);
+  }
+  (async () => {
+    await pause();
+    expectDots('Chat B first');
+    switchChat('a');
+    await pause();
+    expectDots('Chat A first', 'Chat A second');
+    switchChat('c');
+    await pause();
+    expectDots();
+    const message = document.createElement('div');
+    message.className = 'message';
+    message.dataset.userMessageBubble = 'true';
+    message.textContent = 'Chat C first';
+    document.getElementById('c-messages').appendChild(message);
+    await pause();
+    expectDots('Chat C first');
+    switchChat('b');
+    await pause();
+    expectDots('Chat B first');
+    document.getElementById('result').textContent = 'PASS: cached chats, back navigation, and late-loading chats';
+  })().catch(error => {
+    document.getElementById('result').textContent = `FAIL: ${error.message}`;
+  });
+</script>

@@ -1,7 +1,8 @@
 // Forked from Reborn14/chatgpt-conversation-timeline (MIT).
 // Continued development by hzhang092; updated for ChatGPT's message-bubble layout.
 const InitialJumpUtils = globalThis.ChatGPTInitialJumpUtils;
-const USER_MESSAGE_SELECTOR = '[data-user-message-bubble="true"]';
+// ChatGPT retains inactive chats in the DOM; only read the active page.
+const USER_MESSAGE_SELECTOR = '[data-app-shell-active-page="true"] [data-user-message-bubble="true"]';
 
 class TimelineManager {
     constructor() {
