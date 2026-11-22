@@ -1339,14 +1339,8 @@ class TimelineManager {
         const pad = this.getTrackPadding();
         const minGap = this.getMinGap();
         const N = this.markers.length;
-        const markerRatios = this.markers.map(marker => marker.baseN ?? marker.n ?? 0);
-        const desired = InitialJumpUtils.calculateTimelineContentHeight({
-            viewportHeight: H,
-            padding: pad,
-            minGap,
-            markerRatios
-        });
-        this.contentHeight = Math.ceil(desired);
+        const minHeight = N > 0 ? 2 * pad + (N - 1) * minGap : 0;
+        this.contentHeight = Math.ceil(Math.max(H, minHeight));
         this.scale = (H > 0) ? (this.contentHeight / H) : 1;
         try { this.ui.trackContent.style.height = `${this.contentHeight}px`; } catch {}
 
@@ -1407,7 +1401,7 @@ class TimelineManager {
         const scrollTop = this.scrollContainer.scrollTop;
         const ref = this.getActiveReferenceY(scrollTop);
         const livePositions = this.refreshMarkerScrollPositions();
-        const visualRatios = this.markers.map(marker => marker.baseN ?? marker.n ?? 0);
+        const visualRatios = this.markers.map(marker => marker.n);
         const r = InitialJumpUtils.mapLiveReferenceToVisualRatio({
             livePositions,
             visualRatios,

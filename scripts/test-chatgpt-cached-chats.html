@@ -11,8 +11,10 @@
 <pre id="result">Running…</pre>
 <div id="a" data-app-shell-active-page="false">
   <div class="scroll-root"><div>
-    <div class="message" data-user-message-bubble="true">Chat A first</div>
-    <div class="message" data-user-message-bubble="true">Chat A second</div>
+    <div class="message" style="height: 80px" data-user-message-bubble="true">Chat A first</div>
+    <div class="message" style="height: 12000px" data-user-message-bubble="true">Chat A second</div>
+    <div class="message" style="height: 80px" data-user-message-bubble="true">Chat A third</div>
+    <div class="message" data-user-message-bubble="true">Chat A fourth</div>
   </div></div>
 </div>
 <div id="b" data-app-shell-active-page="true">
@@ -29,9 +31,18 @@
 <script>
   const pause = () => new Promise(resolve => setTimeout(resolve, 1200));
   function expectDots(...expected) {
-    const actual = [...document.querySelectorAll('.timeline-dot')].map(dot => dot.getAttribute('aria-label'));
-    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-      throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    const track = document.querySelector('.chatgpt-timeline-bar .timeline-track')?.getBoundingClientRect();
+    const dots = [...document.querySelectorAll('.timeline-dot')];
+    const actual = dots
+      .filter(dot => {
+        const bounds = dot.getBoundingClientRect();
+        return bounds.top >= track.top && bounds.bottom <= track.bottom;
+      })
+      .map(dot => dot.getAttribute('aria-label'));
+    if (dots.length !== expected.length || JSON.stringify(actual) !== JSON.stringify(expected)) {
+      const markers = timelineManagerInstance?.markers.length ?? 0;
+      const height = timelineManagerInstance?.contentHeight ?? 0;
+      throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)} (${markers} markers, ${height}px track, ${track?.height ?? 0}px visible)`);
     }
   }
   function switchChat(id) {
@@ -45,7 +56,7 @@
     expectDots('Chat B first');
     switchChat('a');
     await pause();
-    expectDots('Chat A first', 'Chat A second');
+    expectDots('Chat A first', 'Chat A second', 'Chat A third', 'Chat A fourth');
     switchChat('c');
     await pause();
     expectDots();
@@ -59,7 +70,7 @@
     switchChat('b');
     await pause();
     expectDots('Chat B first');
-    document.getElementById('result').textContent = 'PASS: cached chats, back navigation, and late-loading chats';
+    document.getElementById('result').textContent = 'PASS: uneven message spacing, cached chats, back navigation, and late-loading chats';
   })().catch(error => {
     document.getElementById('result').textContent = `FAIL: ${error.message}`;
   });

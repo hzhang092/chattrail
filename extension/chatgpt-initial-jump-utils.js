@@ -198,35 +198,6 @@
     return Math.max(0, Math.min(1, Number.isFinite(lastRatio) ? lastRatio : 1));
   }
 
-  function calculateTimelineContentHeight(input = {}) {
-    const viewportHeight = Math.max(0, Number(input.viewportHeight) || 0);
-    const padding = Math.max(0, Number(input.padding) || 0);
-    const minGap = Math.max(0, Number(input.minGap) || 0);
-    const markerRatios = Array.isArray(input.markerRatios) ? input.markerRatios : [];
-    const markerCount = markerRatios.length;
-    const countHeight = markerCount > 0 ? (2 * padding + Math.max(0, markerCount - 1) * minGap) : viewportHeight;
-    let desired = Math.max(viewportHeight, countHeight);
-
-    let minRatioGap = Infinity;
-    let previous = null;
-    for (const value of markerRatios) {
-      const ratio = Number(value);
-      if (!Number.isFinite(ratio)) continue;
-      const clamped = Math.max(0, Math.min(1, ratio));
-      if (previous !== null) {
-        const gap = clamped - previous;
-        if (gap > 0) minRatioGap = Math.min(minRatioGap, gap);
-      }
-      previous = clamped;
-    }
-
-    if (Number.isFinite(minRatioGap) && minRatioGap > 0 && minGap > 0) {
-      desired = Math.max(desired, 2 * padding + minGap / minRatioGap);
-    }
-
-    return Math.ceil(desired);
-  }
-
   function selectActiveIndex(input = {}) {
     const positions = Array.isArray(input.positions) ? input.positions : [];
     const referenceY = Number(input.referenceY);
@@ -244,7 +215,6 @@
   return {
     evaluateInitialJumpReadiness,
     evaluateScrollCorrection,
-    calculateTimelineContentHeight,
     mapLiveReferenceToVisualRatio,
     normalizeMarkerRatios,
     shouldRunTimelineJump,
