@@ -41,6 +41,7 @@
   </div>
 </div>
 <script>history.replaceState({}, '', '/c/b');</script>
+<script src="/extension/chatgpt-virtual-turns.js"></script>
 <script src="/extension/chatgpt-initial-jump-utils.js"></script>
 <script src="/extension/content-chatgpt.js"></script>
 <script>
@@ -84,17 +85,27 @@
   const fullTurnChat = document.querySelector('#e .scroll-root');
   const fullTurnGroup = fullTurnChat.querySelector('[data-virtualized-turns-below]');
   const fullTurnPrompts = ['Chat E first', 'Chat E second', 'Chat E third', 'Chat E fourth', 'Chat E fifth'];
+  const rowIndex = fullTurnPrompts.map((message, index) => ({
+    id: `e-${index}`,
+    turn: { items: [{ type: 'user-message', message }] }
+  }));
   function renderFullTurns(indices, secondTop = 600) {
+    const rowHeights = Object.fromEntries(rowIndex.map(({ id }) => [id, 600]));
+    const virtualizer = {
+      memoizedProps: { rows: rowIndex, getRowKey: row => row.id },
+      memoizedState: { memoizedState: rowHeights }
+    };
     fullTurnGroup.replaceChildren(...indices.map(index => {
       const turn = document.createElement('div');
       turn.dataset.virtualizedTurn = '';
+      turn.__reactFiber$test = { return: virtualizer };
       const offset = index === 1 ? secondTop : index * 600;
       turn.style.cssText = `position: absolute; top: ${offset}px; height: ${index === 1 ? 1200 - offset : 600}px`;
       const anchor = document.createElement('div');
-      anchor.dataset.contentSearchTurnKey = `e-${index}`;
+      anchor.dataset.contentSearchTurnKey = rowIndex[index].id;
       const prompt = document.createElement('div');
       prompt.dataset.userMessageBubble = 'true';
-      prompt.textContent = fullTurnPrompts[index];
+      prompt.textContent = rowIndex[index].turn.items[0].message;
       anchor.appendChild(prompt);
       turn.appendChild(anchor);
       return turn;
@@ -133,7 +144,8 @@
       throw new Error(`Jump to the unloaded fourth prompt stopped at ${virtualChat.scrollTop}px`);
     }
     expectDots(...virtualPrompts);
-    renderFullTurns([0, 1, 2, 3, 4]);
+    renderFullTurns([4]);
+    fullTurnChat.scrollTop = fullTurnChat.scrollHeight;
     switchChat('e');
     await pause();
     expectDots(...fullTurnPrompts);
@@ -152,10 +164,8 @@
       throw new Error(`Jump to the removed turn stopped at ${fullTurnChat.scrollTop}px`);
     }
     expectDots(...fullTurnPrompts);
-    renderFullTurns([0, 1, 2, 3, 4]);
-    const replacement = fullTurnGroup.children[1].firstElementChild;
-    replacement.dataset.contentSearchTurnKey = 'e-replacement';
-    replacement.firstElementChild.textContent = 'Chat E replacement';
+    rowIndex[1] = { id: 'e-replacement', turn: { items: [{ type: 'user-message', message: 'Chat E replacement' }] } };
+    renderFullTurns([0, 2]);
     await pause();
     expectDots(fullTurnPrompts[0], 'Chat E replacement', ...fullTurnPrompts.slice(2));
     switchChat('b');

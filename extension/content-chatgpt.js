@@ -1180,26 +1180,62 @@ class TimelineManager {
         for (const message of messages) {
             message.scrollTop = this.getElementScrollAnchorTop(message.element);
         }
-        if (!this.markers.some(marker => marker.turnKey)) return messages;
+        const transcript = this.conversationContainer;
+        if (!transcript.matches?.(TRANSCRIPT_SELECTOR) || !transcript.querySelector(VIRTUAL_TURN_SELECTOR)) return messages;
 
-        const mountedTurns = this.conversationContainer.querySelectorAll(VIRTUAL_TURN_SELECTOR);
-        if (!mountedTurns.length) return messages;
-
-        const ids = new Set(messages.map(message => message.id));
-        const mountedRanges = Array.from(mountedTurns, turn => {
-            const start = this.getTargetScrollTop(turn);
-            return { start, end: start + turn.getBoundingClientRect().height };
-        });
-        const transcriptTop = this.getTargetScrollTop(this.conversationContainer);
-        const transcriptEnd = transcriptTop + this.conversationContainer.getBoundingClientRect().height;
-        const unloaded = [];
-        for (const { id, turnKey, summary, scrollTop } of this.markers) {
-            if (!turnKey || ids.has(id) || scrollTop < transcriptTop || scrollTop >= transcriptEnd) continue;
-            // A missing prompt in a mounted turn was replaced, such as when switching branches.
-            if (mountedRanges.some(({ start, end }) => scrollTop >= start && scrollTop < end)) continue;
-            unloaded.push({ id, turnKey, summary, scrollTop, element: null });
+        let rows;
+        const receiveRows = event => {
+            try { rows = JSON.parse(event.detail); } catch {}
+        };
+        transcript.addEventListener('chattrail:turns', receiveRows, { once: true });
+        transcript.dispatchEvent(new Event('chattrail:read-turns', { bubbles: true }));
+        transcript.removeEventListener('chattrail:turns', receiveRows);
+        if (!Array.isArray(rows) || !rows.length) return messages;
+        const keys = new Set();
+        for (const row of rows) {
+            if (typeof row?.turnKey !== 'string' || !row.turnKey || keys.has(row.turnKey) ||
+                (row.summary !== null && typeof row.summary !== 'string') || !Number.isFinite(row.height)) return messages;
+            keys.add(row.turnKey);
         }
-        return unloaded.length ? messages.concat(unloaded).sort((a, b) => a.scrollTop - b.scrollTop) : messages;
+
+        const mounted = new Map(messages.map(message => [message.turnKey, message]));
+        if (!messages.some(message => keys.has(message.turnKey))) return messages;
+
+        // Estimate offscreen positions between mounted anchors using the virtualizer's current row heights.
+        const startTop = this.getTargetScrollTop(transcript);
+        const height = transcript.getBoundingClientRect().height;
+        const offsets = [0];
+        for (const row of rows) {
+            offsets.push(offsets[offsets.length - 1] + (row.height > 0 ? row.height : Math.max(1, height / rows.length)));
+        }
+        const positions = [];
+        let start = 0;
+        let top = startTop;
+        for (let end = 0; end <= rows.length; end++) {
+            const endTop = end === rows.length ? startTop + height : mounted.get(rows[end].turnKey)?.scrollTop;
+            if (!Number.isFinite(endTop)) continue;
+            const span = offsets[end] - offsets[start];
+            for (let index = start; index < end; index++) {
+                positions[index] = top + (endTop - top) * (offsets[index] - offsets[start]) / span;
+            }
+            positions[end] = endTop;
+            start = end;
+            top = endTop;
+        }
+
+        const prompts = [];
+        for (const [index, row] of rows.entries()) {
+            const message = mounted.get(row.turnKey);
+            if (row.summary === null && !message) continue;
+            prompts.push({
+                id: JSON.stringify([row.turnKey]),
+                turnKey: row.turnKey,
+                element: message?.element || null,
+                summary: this.normalizeText(row.summary) || message?.summary || `Prompt ${prompts.length + 1}`,
+                scrollTop: positions[index]
+            });
+        }
+        return prompts;
     }
 
     getTrackPadding() {

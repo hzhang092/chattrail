@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChatTrail — AI Conversation Timeline",
-  "version": "3.3.4",
+  "version": "3.3.5",
   "description": "Jump through long ChatGPT, Gemini, and DeepSeek conversations with timeline markers, message previews, and stars.",
   "action": {
     "default_popup": "popup.html",
@@ -17,6 +17,14 @@
     "128": "icons/icon128.png"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*"
+      ],
+      "js": ["chatgpt-virtual-turns.js"],
+      "world": "MAIN"
+    },
     {
       "matches": [
         "https://chatgpt.com/*",
