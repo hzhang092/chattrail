@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const selector = '[data-app-shell-active-page="true"] [data-user-message-bubble="true"]';
+const selector = '[data-app-shell-active-page="true"] :is([data-content-search-turn-key], [data-user-message-bubble="true"])';
+const bubble = text => ({ textContent: text, dataset: {}, closest: () => null, querySelector: () => null });
 let messages = [];
 // Minimal DOM tree: exercise the real button insertion and removal paths.
 class Element {
@@ -95,7 +96,7 @@ vm.runInContext(`
 `, context);
 
 function showMessages(...texts) {
-  messages = texts.map(text => ({ textContent: text, querySelector: () => null }));
+  messages = texts.map(bubble);
   vm.runInContext('handlePageChange()', context);
 }
 function navigate(path) {
@@ -119,7 +120,7 @@ showMessages('Chat B first');
 assert.deepEqual(dots(), ['Chat B first'], 'Late-loading chats must build a fresh timeline');
 
 vm.runInContext('timelineManagerInstance.debouncedRecalculateAndRender()', context);
-messages = [{ textContent: 'Chat C first', querySelector: () => null }];
+messages = [bubble('Chat C first')];
 navigate('/c/c');
 assert.deepEqual(dots(), [], 'Loaded chats must also clear the previous timeline before rebuilding');
 settle();

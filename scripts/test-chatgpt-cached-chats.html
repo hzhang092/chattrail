@@ -25,6 +25,21 @@
 <div id="c" data-app-shell-active-page="false">
   <div class="scroll-root"><div id="c-messages"></div></div>
 </div>
+<div id="d" data-app-shell-active-page="false">
+  <div class="scroll-root">
+    <div class="message" data-content-search-turn-key="d-first"></div>
+    <div class="message" data-content-search-turn-key="d-second"></div>
+    <div class="message" data-content-search-turn-key="d-third"></div>
+    <div class="message" data-content-search-turn-key="d-fourth"></div>
+  </div>
+</div>
+<div id="e" data-app-shell-active-page="false">
+  <div class="scroll-root">
+    <div data-rail-chat-transcript>
+      <div data-virtualized-turns-below style="position: relative; height: 3000px"></div>
+    </div>
+  </div>
+</div>
 <script>history.replaceState({}, '', '/c/b');</script>
 <script src="/extension/chatgpt-initial-jump-utils.js"></script>
 <script src="/extension/content-chatgpt.js"></script>
@@ -51,6 +66,40 @@
     }
     history.pushState({}, '', `/c/${id}`);
   }
+  const virtualChat = document.querySelector('#d .scroll-root');
+  const virtualPrompts = ['Chat D first', 'Chat D second', 'Chat D third', 'Chat D fourth'];
+  function mountVirtualPrompts() {
+    const atTop = virtualChat.scrollTop < 1200;
+    Array.from(virtualChat.children).forEach((slot, index) => {
+      const mounted = index === 0 || (index < 3) === atTop;
+      if (!mounted) slot.replaceChildren();
+      if (!mounted || slot.firstChild) return;
+      const prompt = document.createElement('div');
+      prompt.dataset.userMessageBubble = 'true';
+      prompt.textContent = virtualPrompts[index];
+      slot.appendChild(prompt);
+    });
+  }
+  virtualChat.addEventListener('scroll', mountVirtualPrompts);
+  const fullTurnChat = document.querySelector('#e .scroll-root');
+  const fullTurnGroup = fullTurnChat.querySelector('[data-virtualized-turns-below]');
+  const fullTurnPrompts = ['Chat E first', 'Chat E second', 'Chat E third', 'Chat E fourth', 'Chat E fifth'];
+  function renderFullTurns(indices, secondTop = 600) {
+    fullTurnGroup.replaceChildren(...indices.map(index => {
+      const turn = document.createElement('div');
+      turn.dataset.virtualizedTurn = '';
+      const offset = index === 1 ? secondTop : index * 600;
+      turn.style.cssText = `position: absolute; top: ${offset}px; height: ${index === 1 ? 1200 - offset : 600}px`;
+      const anchor = document.createElement('div');
+      anchor.dataset.contentSearchTurnKey = `e-${index}`;
+      const prompt = document.createElement('div');
+      prompt.dataset.userMessageBubble = 'true';
+      prompt.textContent = fullTurnPrompts[index];
+      anchor.appendChild(prompt);
+      turn.appendChild(anchor);
+      return turn;
+    }));
+  }
   (async () => {
     await pause();
     expectDots('Chat B first');
@@ -67,10 +116,52 @@
     document.getElementById('c-messages').appendChild(message);
     await pause();
     expectDots('Chat C first');
+    switchChat('d');
+    virtualChat.scrollTop = virtualChat.scrollHeight;
+    mountVirtualPrompts();
+    await pause();
+    expectDots('Chat D first', 'Prompt 2', 'Prompt 3', 'Chat D fourth');
+    document.querySelector('.timeline-dot[aria-label="Prompt 2"]').click();
+    await pause();
+    if (Math.abs(virtualChat.scrollTop - 600) > 20) {
+      throw new Error(`Jump to the unloaded second prompt stopped at ${virtualChat.scrollTop}px`);
+    }
+    expectDots(...virtualPrompts);
+    document.querySelector('.timeline-dot[aria-label="Chat D fourth"]').click();
+    await pause();
+    if (virtualChat.scrollTop < 1200) {
+      throw new Error(`Jump to the unloaded fourth prompt stopped at ${virtualChat.scrollTop}px`);
+    }
+    expectDots(...virtualPrompts);
+    renderFullTurns([0, 1, 2, 3, 4]);
+    switchChat('e');
+    await pause();
+    expectDots(...fullTurnPrompts);
+    fullTurnChat.scrollTop = fullTurnChat.scrollHeight;
+    renderFullTurns([0, 3, 4]);
+    await pause();
+    expectDots(...fullTurnPrompts);
+    fullTurnChat.addEventListener('scroll', function mountSecondPrompt() {
+      if (fullTurnChat.scrollTop > 800) return;
+      fullTurnChat.removeEventListener('scroll', mountSecondPrompt);
+      renderFullTurns([0, 1, 2], 640);
+    });
+    document.querySelector('.timeline-dot[aria-label="Chat E second"]').click();
+    await pause();
+    if (Math.abs(fullTurnChat.scrollTop - 640) > 20) {
+      throw new Error(`Jump to the removed turn stopped at ${fullTurnChat.scrollTop}px`);
+    }
+    expectDots(...fullTurnPrompts);
+    renderFullTurns([0, 1, 2, 3, 4]);
+    const replacement = fullTurnGroup.children[1].firstElementChild;
+    replacement.dataset.contentSearchTurnKey = 'e-replacement';
+    replacement.firstElementChild.textContent = 'Chat E replacement';
+    await pause();
+    expectDots(fullTurnPrompts[0], 'Chat E replacement', ...fullTurnPrompts.slice(2));
     switchChat('b');
     await pause();
     expectDots('Chat B first');
-    document.getElementById('result').textContent = 'PASS: uneven message spacing, cached chats, back navigation, and late-loading chats';
+    document.getElementById('result').textContent = 'PASS: virtualized prompts and full turns, jumps, uneven spacing, cached chats, back navigation, and late-loading chats';
   })().catch(error => {
     document.getElementById('result').textContent = `FAIL: ${error.message}`;
   });

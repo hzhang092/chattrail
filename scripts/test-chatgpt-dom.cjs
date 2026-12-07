@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const selector = '[data-app-shell-active-page="true"] [data-user-message-bubble="true"]';
+const selector = '[data-app-shell-active-page="true"] :is([data-content-search-turn-key], [data-user-message-bubble="true"])';
 const bubble = text => ({
   textContent: text,
   dataset: { userMessageBubble: 'true' },
+  closest: () => null,
   querySelector: () => ({ textContent: text }),
   querySelectorAll: () => [],
   getBoundingClientRect: () => ({ top: 100 })
