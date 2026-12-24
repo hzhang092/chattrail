@@ -1,14 +1,17 @@
 (function () {
   // --- Stable selectors for Gemini ---
-  // User message anchors (broadened to handle variants without data-turn-id)
-  // Prefer bubble class, fall back to right-aligned container or custom element root
+  // User message anchors. Current Gemini UI renders `section[data-test-id="user-query"]`;
+  // the legacy Angular UI used the bubble class, right-aligned container, or <user-query>.
+  const SEL_USER_QUERY = '[data-test-id="user-query"]';
+  const SEL_USER_PROMPT_CONTENT = '[data-testid="user-prompt-content"]';
   const SEL_USER_BUBBLE = [
+    SEL_USER_QUERY,
     '.user-query-bubble-with-background',
     '.user-query-container.right-align-content',
     'user-query'
   ].join(',');
   // Known scroll areas on Gemini
-  const SEL_SCROLL_PRIMARY = '#chat-history.chat-history-scroll-container';
+  const SEL_SCROLL_PRIMARY = '[data-chat-scrollport], #chat-history.chat-history-scroll-container';
   const SEL_SCROLL_ALT = '[data-test-id="chat-history-container"].chat-history';
 
   // --- Phase 1: route and toggles ---
@@ -552,7 +555,7 @@
 
     extractUserSummary(el) {
       try {
-        const line = el.querySelector('.query-text .query-text-line');
+        const line = el.querySelector(`${SEL_USER_PROMPT_CONTENT}, .query-text .query-text-line`);
         if (line && line.textContent) return String(line.textContent).replace(/\s+/g, ' ').trim();
       } catch {}
       try { return String(el.textContent || '').replace(/\s+/g, ' ').trim(); } catch { return ''; }
@@ -569,7 +572,7 @@
 
     hasUserText(el) {
       try {
-        const line = el.querySelector('.query-text .query-text-line');
+        const line = el.querySelector(`${SEL_USER_PROMPT_CONTENT}, .query-text .query-text-line`);
         if (line && typeof line.textContent === 'string' && line.textContent.trim().length > 0) return true;
       } catch {}
       try {
@@ -580,7 +583,12 @@
 
     collectUserNodes() {
       const root = this.conversationContainer || document;
-      // Priority 1: bubble itself
+      // Priority 0: current Gemini UI turn section
+      try {
+        const sections = Array.from(root.querySelectorAll(SEL_USER_QUERY)).filter(n => this.hasUserText(n));
+        if (sections.length) return sections;
+      } catch {}
+      // Priority 1: legacy bubble
       try {
         const bubbles = Array.from(root.querySelectorAll('.user-query-bubble-with-background')).filter(n => this.hasUserText(n));
         if (bubbles.length) return bubbles;
